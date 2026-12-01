@@ -7,16 +7,21 @@ import boris.company.voicemovie.exception.MovieTaskSaveException;
 import boris.company.voicemovie.exception.TaskNotFoundException;
 import boris.company.voicemovie.model.MovieRequestTask;
 import boris.company.voicemovie.model.MovieRequestTaskStatus;
+import boris.company.voicemovie.model.User;
 import boris.company.voicemovie.model.dto.MovieSearchResultResponse;
 import boris.company.voicemovie.model.dto.converter.MovieConverter;
 import boris.company.voicemovie.model.dto.converter.MovieRequestTaskConverter;
 import boris.company.voicemovie.model.dto.response.MovieDto;
 import boris.company.voicemovie.repository.MovieRequestTaskRepository;
 import boris.company.voicemovie.repository.MovieSearchResultRepository;
+import boris.company.voicemovie.repository.UserRepository;
+import boris.company.voicemovie.security.CurrentUserProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -28,13 +33,25 @@ public class MovieTaskService {
     private final MovieRequestTaskRepository movieRequestTaskRepository;
     private final FileStorageService fileStorageService;
     private final MovieSearchResultRepository movieSearchResultRepository;
+    private final CurrentUserProvider currentUserProvider;
+    private final UserRepository userRepository;
 
 
     public MovieRequestTask startMovieSearch(MovieSearchCommand command) {
+
+        Long userId = currentUserProvider.getUserId();
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED
+                ));
+
         return switch (command) {
             case TextSearchCommand textCommand -> {
                 MovieRequestTask task =
                         MovieRequestTaskConverter.toEntity(textCommand.text());
+
+                task.setUser(user);
 
                 yield movieRequestTaskRepository.save(task);
             }
@@ -45,6 +62,8 @@ public class MovieTaskService {
                 try {
                     MovieRequestTask task =
                             MovieRequestTaskConverter.toVoiceEntity(fileReference);
+
+                    task.setUser(user);
 
                     yield movieRequestTaskRepository.save(task);
                 } catch (RuntimeException saveException) {
@@ -70,7 +89,11 @@ public class MovieTaskService {
 
     @Transactional(readOnly = true)
     public MovieSearchResultResponse getSearchResult(Long taskId) {
-        MovieRequestTask task = movieRequestTaskRepository.findById(taskId)
+
+        Long userId = currentUserProvider.getUserId();
+
+        MovieRequestTask task = movieRequestTaskRepository
+                .findByIdAndUserId(taskId, userId)
                 .orElseThrow(() -> new TaskNotFoundException(taskId));
 
         List<MovieDto> movies = List.of();

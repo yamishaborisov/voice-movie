@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface MovieRequestTaskRepository extends JpaRepository<MovieRequestTask, Long> {
@@ -67,4 +68,8 @@ public interface MovieRequestTaskRepository extends JpaRepository<MovieRequestTa
             @Param("expiredBefore") Instant expiredBefore
     );
 
+    Optional<MovieRequestTask> findByIdAndUserId(
+            Long id,
+            Long userId
+    );
 }
