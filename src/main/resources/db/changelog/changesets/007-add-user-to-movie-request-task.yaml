@@ -1,0 +1,19 @@
+databaseChangeLog:
+  - changeSet:
+      id: 007-add-user-to-movie-request-task
+      author: boris
+      dbms: postgresql
+      changes:
+        - addColumn:
+            tableName: movie_request_task
+            columns:
+              - column:
+                  name: user_id
+                  type: BIGINT
+                  constraints:
+                    references: users(id)
+                    foreignKeyName: fk_movie_request_task_user
+      rollback:
+        - dropColumn:
+            tableName: movie_request_task
+            columnName: user_id
